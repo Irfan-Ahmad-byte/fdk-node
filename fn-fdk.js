@@ -67,18 +67,18 @@ exports.handle = function (fnfunction, options) {
  * A function result = this causes the handler wrapper to use a specific response writer
  */
 class FnResult {
-  writeResult (ctx, resp) {
+  writeResult(ctx, resp) {
     throw new Error('should be overridden')
   }
 }
 
 class StreamResult extends FnResult {
-  constructor (stream) {
+  constructor(stream) {
     super()
     this._stream = stream
   }
 
-  writeResult (ctx, resp) {
+  writeResult(ctx, resp) {
     return new Promise((resolve, reject) => {
       this._stream.pipe(resp)
       this._stream.on('end', resolve)
@@ -88,12 +88,12 @@ class StreamResult extends FnResult {
 }
 
 class RawResult extends FnResult {
-  constructor (raw) {
+  constructor(raw) {
     super()
     this._raw = raw
   }
 
-  writeResult (ctx, resp) {
+  writeResult(ctx, resp) {
     resp.write(this._raw)
   }
 }
@@ -123,7 +123,7 @@ exports.rawResult = function (res) {
  * @param code {int}
  * @param error
  */
-function sendJSONError (resp, code, error) {
+function sendJSONError(resp, code, error) {
   const errStr = JSON.stringify(error)
 
   console.warn(`Error ${code} : ${errStr}`)
@@ -139,7 +139,7 @@ function sendJSONError (resp, code, error) {
  * @param resp {http.ServerResponse}
  * @param result {*}
  */
-function sendResult (ctx, resp, result) {
+function sendResult(ctx, resp, result) {
   const responseContentType = ctx.responseContentType
   let isJSON = false
   if (responseContentType == null && result != null) {
@@ -158,7 +158,8 @@ function sendResult (ctx, resp, result) {
   resp.removeHeader('Content-length')
   resp.setHeader('Fn-Fdk-Version', fdkVersion)
   resp.setHeader('Fn-Fdk-Runtime', runtimeTag)
-  resp.writeHead(200, 'OK')
+  const status = parseInt(ctx.getResponseHeader('Fn-Http-Status')) || 200
+  resp.writeHead(status)
 
   let p
   if (result != null) {
@@ -188,29 +189,29 @@ const skipHeaders = {
 }
 
 class BufferInputHandler {
-  constructor () {
+  constructor() {
     this._bufs = []
   }
 
-  pushData (data) {
+  pushData(data) {
     this._bufs.push(Buffer.from(data))
   }
 
-  getBody () {
+  getBody() {
     return Buffer.concat(this._bufs)
   }
 }
 
 class JSONInputHandler {
-  constructor () {
+  constructor() {
     this._str = ''
   }
 
-  pushData (data) {
+  pushData(data) {
     this._str += data
   }
 
-  getBody () {
+  getBody() {
     try {
       return JSON.parse(this._str)
     } catch (e) {
@@ -220,22 +221,22 @@ class JSONInputHandler {
 }
 
 class StringInputHandler {
-  constructor () {
+  constructor() {
     this._str = ''
   }
 
-  pushData (data) {
+  pushData(data) {
     this._str += data
   }
 
-  getBody () {
+  getBody() {
     return this._str
   }
 }
 
-function getInputHandler (inputMode) {
+function getInputHandler(inputMode) {
   switch (inputMode) {
-    case 'json' :
+    case 'json':
       return new JSONInputHandler()
     case 'string':
       return new StringInputHandler()
@@ -246,7 +247,7 @@ function getInputHandler (inputMode) {
   }
 }
 
-function logFramer (ctx, fnLogframeName, fnLogframeHdr) {
+function logFramer(ctx, fnLogframeName, fnLogframeHdr) {
   if ((fnLogframeName !== '') && (fnLogframeHdr !== '')) {
     const id = ctx.getHeader(fnLogframeHdr)
     if (id !== '') {
@@ -256,7 +257,7 @@ function logFramer (ctx, fnLogframeName, fnLogframeHdr) {
   }
 }
 
-function handleHTTPStream (fnfunction, options) {
+function handleHTTPStream(fnfunction, options) {
   const listenPort = process.env.FN_LISTENER
   const inputMode = options != null ? (options.inputMode || 'json') : 'json'
 
@@ -355,7 +356,7 @@ function handleHTTPStream (fnfunction, options) {
  * @param h {string}
  * @return {string}
  */
-function canonHeader (h) {
+function canonHeader(h) {
   return h.replace(/_/g, '-').split('-').map((h) => {
     if (h) {
       const last = h.substr(1)
@@ -371,7 +372,7 @@ class HTTPGatewayContext {
    * Create an HTTP context
    * @param ctx {Context}
    */
-  constructor (ctx) {
+  constructor(ctx) {
     this.ctx = ctx
     const _headers = {}
     for (const key in ctx.headers) {
@@ -389,7 +390,7 @@ class HTTPGatewayContext {
    * returns the HTTP request URL for this event
    * @returns {string}
    */
-  get requestURL () {
+  get requestURL() {
     return this.ctx.getHeader('Fn-Http-Request-Url')
   }
 
@@ -397,7 +398,7 @@ class HTTPGatewayContext {
    * Returns the HTTP method for this event
    * @returns {string}
    */
-  get method () {
+  get method() {
     return this.ctx.getHeader('Fn-Http-Method')
   }
 
@@ -405,7 +406,7 @@ class HTTPGatewayContext {
    * returns the HTTP headers received by the gateway for this event
    * @returns {*}
    */
-  get headers () {
+  get headers() {
     const headers = {}
     for (const k in this._headers) {
       if (Object.prototype.hasOwnProperty.call(this._headers, k)) {
@@ -420,7 +421,7 @@ class HTTPGatewayContext {
    * @param key {string} the header key
    * @returns {string|null}
    */
-  getHeader (key) {
+  getHeader(key) {
     const h = this._headers[canonHeader(key)]
     if (h != null) {
       return h[0]
@@ -433,7 +434,7 @@ class HTTPGatewayContext {
    * @param key {string}
    * @returns {Array.<string>}
    */
-  getAllHeaderValues (key) {
+  getAllHeaderValues(key) {
     return this._headers[canonHeader(key)].slice(0) || []
   }
 
@@ -441,7 +442,7 @@ class HTTPGatewayContext {
    * set the status code of the HTTP response
    * @param status {int}
    */
-  set statusCode (status) {
+  set statusCode(status) {
     this.ctx.setResponseHeader('Fn-Http-Status', status)
   }
 
@@ -449,7 +450,7 @@ class HTTPGatewayContext {
    * Returns the HTTP status code of the HTTP response
    * @returns {string}
    */
-  get statusCode () {
+  get statusCode() {
     return this.ctx.getResponseHeader('Fn-Http-Status')
   }
 
@@ -458,7 +459,7 @@ class HTTPGatewayContext {
    * @param key {string}
    * @param values {string}
    */
-  setResponseHeader (key, ...values) {
+  setResponseHeader(key, ...values) {
     if (canonHeader(key) === 'Content-Type') {
       this.ctx.responseContentType = values[0]
     } else {
@@ -471,7 +472,7 @@ class HTTPGatewayContext {
    * @param key {string}
    * @param values {string}
    */
-  addResponseHeader (key, ...values) {
+  addResponseHeader(key, ...values) {
     this.ctx.addResponseHeader('Fn-Http-H-' + key, ...values)
   }
 }
@@ -482,7 +483,7 @@ class HTTPGatewayContext {
  * See: https://zipkin.io/pages/instrumenting
  */
 class TracingContext {
-  constructor (ctx) {
+  constructor(ctx) {
     this.isEnabled = parseInt(ctx._config.OCI_TRACING_ENABLED) === 1
     this.traceCollectorUrl = ctx._config.OCI_TRACE_COLLECTOR_URL
     this.traceId = ctx.getHeader('X-B3-TraceId')
@@ -498,7 +499,7 @@ class TracingContext {
  * Context is the function invocation context - it enables functions to read and write metadata from the request including event headers, config and the underlying payload
  */
 class Context {
-  constructor (config, payload, headers) {
+  constructor(config, payload, headers) {
     this._config = config
     this._body = payload
     this._headers = headers
@@ -509,7 +510,7 @@ class Context {
    * Returns the deadline for the function invocation as a Date object
    * @returns {Date}
    */
-  get deadline () {
+  get deadline() {
     const deadStr = this.getHeader('Fn-Deadline')
     if (deadStr == null) {
       return null
@@ -521,7 +522,7 @@ class Context {
    * returns the Fn Call ID associated with this call
    * @returns {string}
    */
-  get callID () {
+  get callID() {
     return this.getHeader('Fn-Call-Id')
   }
 
@@ -529,7 +530,7 @@ class Context {
    * Returns the application name associated with this function
    * @returns {string}
    */
-  get appName () {
+  get appName() {
     return this._config.FN_APP_NAME
   }
 
@@ -537,7 +538,7 @@ class Context {
    * Returns the application ID associated with this function
    * @returns {string}
    */
-  get appID () {
+  get appID() {
     return this._config.FN_APP_ID
   }
 
@@ -545,7 +546,7 @@ class Context {
    * Returns the function name associated with this function
    * @returns {string}
    */
-  get fnName () {
+  get fnName() {
     return this._config.FN_FN_NAME
   }
 
@@ -553,7 +554,7 @@ class Context {
    * Returns the function ID associated with this function
    * @returns {string}
    */
-  get fnID () {
+  get fnID() {
     return this._config.FN_FN_ID
   }
 
@@ -561,7 +562,7 @@ class Context {
    * Returns the amount of RAM (in MB) allocated to this function
    * @returns {int}
    */
-  get memory () {
+  get memory() {
     return parseInt(this._config.FN_MEMORY)
   }
 
@@ -569,7 +570,7 @@ class Context {
    * Returns the application configuration for this function
    * @returns {Object.<string,string>}
    */
-  get config () {
+  get config() {
     const c = {}
     Object.assign(c, this._config)
     return c
@@ -579,7 +580,7 @@ class Context {
    * Returns the raw body of the input to this function
    * @returns {*}
    */
-  get body () {
+  get body() {
     return this._body
   }
 
@@ -587,7 +588,7 @@ class Context {
    * Returns the content type of the body (if set)
    * @returns {null|string}
    */
-  get contentType () {
+  get contentType() {
     return this.getHeader('Content-Type')
   }
 
@@ -599,7 +600,7 @@ class Context {
    *
    * @returns {Object.<string,Array.<string>>}
    */
-  get headers () {
+  get headers() {
     const headers = {}
     for (const k in this._headers) {
       if (Object.prototype.hasOwnProperty.call(this._headers, k)) {
@@ -618,7 +619,7 @@ class Context {
   /**
    * Create an OCI APM TracingContext for the current invocation.
    */
-  get tracingContext () {
+  get tracingContext() {
     return new TracingContext(this)
   }
 
@@ -631,7 +632,7 @@ class Context {
    *
    * @returns {Object.<string,Array.<string>>}
    */
-  get responseHeaders () {
+  get responseHeaders() {
     const headers = {}
     Object.assign(headers, this._responseHeaders)
     return headers
@@ -642,7 +643,7 @@ class Context {
    * @param key {string}
    * @returns {Array.<string>}
    */
-  getAllHeaderValues (key) {
+  getAllHeaderValues(key) {
     const v = this._headers[canonHeader(key)]
 
     if (v == null) {
@@ -657,7 +658,7 @@ class Context {
    * @param key {string}
    * @returns {string|null}
    */
-  getHeader (key) {
+  getHeader(key) {
     const h = this._headers[canonHeader(key)]
     if (h != null) {
       return h[0]
@@ -670,7 +671,7 @@ class Context {
    * @param key  {string}
    * @returns {string|null}
    */
-  getConfig (key) {
+  getConfig(key) {
     return this._config.get(key)
   }
 
@@ -680,7 +681,7 @@ class Context {
    * @param key {string}
    * @returns {string|null}
    */
-  getResponseHeader (key) {
+  getResponseHeader(key) {
     const h = this._responseHeaders[canonHeader(key)]
     if (h != null) {
       return h[0]
@@ -693,7 +694,7 @@ class Context {
    * @param key {string}
    * @param values {string}
    */
-  setResponseHeader (key, ...values) {
+  setResponseHeader(key, ...values) {
     this._responseHeaders[canonHeader(key)] = values
   }
 
@@ -702,7 +703,7 @@ class Context {
    * @param key {string}
    * @param values {string}
    */
-  addResponseHeader (key, ...values) {
+  addResponseHeader(key, ...values) {
     const ckey = canonHeader(key)
     if (this._responseHeaders[ckey] == null) {
       this._responseHeaders[ckey] = []
@@ -714,7 +715,7 @@ class Context {
    * Sets the response content type
    * @param contentType {string}
    */
-  set responseContentType (contentType) {
+  set responseContentType(contentType) {
     this.setResponseHeader('Content-Type', contentType)
   }
 
@@ -722,7 +723,7 @@ class Context {
    * Gets the response content type
    * @returns {string|null}
    */
-  get responseContentType () {
+  get responseContentType() {
     return this.getResponseHeader('Content-Type')
   }
 
@@ -730,7 +731,7 @@ class Context {
    * Returns the httpContext associated with this request
    * @returns {HTTPGatewayContext}
    */
-  get httpGateway () {
+  get httpGateway() {
     return new HTTPGatewayContext(this)
   }
 }
